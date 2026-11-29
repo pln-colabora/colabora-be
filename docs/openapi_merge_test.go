@@ -63,6 +63,7 @@ func TestPermohonanStageDocumentsKeepBusinessGrouping(t *testing.T) {
 			tag: "Tahap 1 — Permohonan PB/PD",
 			paths: []string{
 				"/api/permohonan",
+				"/api/permohonan/laporan-harian",
 				"/api/permohonan/import-eis",
 				"/api/permohonan/{id}/draft",
 				"/api/permohonan/{id}/draft/continue",

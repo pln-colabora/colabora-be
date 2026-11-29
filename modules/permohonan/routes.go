@@ -13,6 +13,7 @@ import (
 func RegisterRoutes(server *gin.Engine, injector *do.Injector) {
 	permohonanController := do.MustInvoke[controller.PermohonanController](injector)
 	changes := permohonanController.(controller.WorkflowChangesController)
+	reports := permohonanController.(controller.ReportController)
 	jwtService := do.MustInvokeNamed[service.JWTService](injector, constants.JWTService)
 
 	permohonanRoutes := server.Group("/api/permohonan")
@@ -44,6 +45,7 @@ func RegisterRoutes(server *gin.Engine, injector *do.Injector) {
 		permohonanRoutes.POST("/:id/closing", permohonanController.SubmitClosing)
 		permohonanRoutes.POST("/:id/vendor-assignments", permohonanController.AssignVendor)
 		permohonanRoutes.GET("", permohonanController.GetAll)
+		permohonanRoutes.GET("/laporan-harian", reports.GetDailyReport)
 		permohonanRoutes.GET("/:id/activities/:workflow_node", permohonanController.GetActivity)
 		permohonanRoutes.GET("/:id/activities/:workflow_node/export", permohonanController.ExportActivity)
 		permohonanRoutes.GET("/:id/activities", permohonanController.GetActivities)
