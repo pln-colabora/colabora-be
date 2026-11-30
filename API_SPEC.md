@@ -31,6 +31,7 @@ route or OpenAPI contract.
 |---|---|---|
 | `GET` | `/api/vendor` | Authenticated vendor account list, optionally filtered by vendor role |
 | `GET` | `/api/permohonan` | Paginated dashboard list and `scope=mine` filtering |
+| `GET` | `/api/permohonan/laporan-harian` | Ringkasan eksekutif harian (bulan berjalan) dalam read scope caller, opsional `ulp` |
 | `GET` | `/api/permohonan/:id` | Aggregate detail, workflow nodes, and caller-specific available actions; vendors receive their issued WO plus nodes owned by their role for the connection type |
 | `GET` | `/api/permohonan/:id/activities` | Workflow-node timeline; vendors receive their issued WO plus nodes owned by their role for the connection type |
 | `GET` | `/api/permohonan/:id/activities/:workflow_node` | Detail payload input dan evidence dokumen untuk satu workflow node |
@@ -39,6 +40,26 @@ route or OpenAPI contract.
 | `GET` | `/api/permohonan/:id/logs` | Audit history; vendors receive only logs authored by their account |
 
 List filters remain `ulp`, `jenis_sambungan`, `stage`, aggregate `status`, derived `sla`, `search`, and `scope=mine|all`. `scope=mine` returns requests where the caller owns at least one available node.
+
+### Laporan harian
+
+`GET /api/permohonan/laporan-harian?ulp=` menghitung ringkasan saat permintaan dibuat (WIB)
+untuk periode tanggal 1 bulan berjalan sampai hari ini. Semua angka memakai read scope
+`GET /api/permohonan`; draft hanya dihitung jumlah dan umurnya. Hanya untuk karyawan:
+akun vendor (`vendor-tiang`, `vendor-konstruksi`, `vendor-sr-app`) mendapat 403. Daya dalam VA
+(`daya_baru − daya_lama`), uang dalam rupiah utuh, durasi dalam hari kerja.
+
+| Field | Isi |
+|---|---|
+| `summary` | aktif, aktif per tanggal 1, VA menunggu, selesai (PB/PD), VA tersambung bulan ini dan rentang tanggal sama bulan lalu, pembayaran diterima, lewat SLA, persentase tepat SLA |
+| `attention` | ULP dengan keterlambatan terbanyak, bagian dengan kegiatan lewat SLA terbanyak (plus nama vendor), jumlah dan umur draft, jumlah nyala sementara |
+| `stages` | tahap 1–7 permohonan aktif menurut status SLA agregat |
+| `phases` | rata-rata hari kerja perencanaan (tahap 1–3), konstruksi (4–5), penutupan (6–7) untuk permohonan selesai bulan ini, per ULP dan per jenis sambungan beserta SLA kegiatan #17 |
+| `overdue` | lima permohonan paling lama lewat SLA (node, bagian, hari terlambat) |
+| `ulp_rows`, `ulp_total` | aktif, masuk (`request_date`), selesai, VA tersambung, pembayaran, lewat SLA, tepat SLA per ULP |
+| `weeks` | masuk, selesai, dikembalikan NPS per minggu (Senin–Minggu) |
+| `roles` | kegiatan `node_completed` pada hari kerja kemarin per peran pelaku, rata-rata lima hari kerja sebelumnya, node terbuka dan lewat SLA per pemilik |
+| `profile` | umur sejak bayar, jenis sambungan, prioritas High, butuh tiang, perlu PDKB, total pembayaran aktif |
 
 Detail/list items replace the legacy single `can_act` decision with:
 

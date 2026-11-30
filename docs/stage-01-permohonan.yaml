@@ -255,6 +255,24 @@ paths:
         "200": { description: Langkah daya aktif, content: { application/json: { schema: { $ref: "#/components/schemas/TariffPowerOptionsEnvelope" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/permohonan/laporan-harian:
+    get:
+      tags: ["Tahap 1 — Permohonan PB/PD"]
+      operationId: getLaporanHarian
+      summary: Laporan harian eksekutif
+      description: >-
+        Ringkasan bulan berjalan (tanggal 1 sampai hari ini, WIB) dalam read scope
+        caller. Daya dalam VA, uang dalam rupiah, durasi dalam hari kerja. Draft
+        hanya dihitung jumlah dan umurnya. Hanya untuk karyawan; akun vendor
+        mendapat 403.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: ulp, in: query, description: Batasi ke satu ULP; kosong berarti semua ULP dalam scope, schema: { type: string } }
+      responses:
+        "200": { description: Laporan harian, content: { application/json: { schema: { $ref: "#/components/schemas/DailyReportEnvelope" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/permohonan/{id}:
     get:
       tags: ["Tahap 1 — Permohonan PB/PD"]
@@ -423,6 +441,75 @@ components:
         - $ref: "#/components/schemas/ApiResponse"
         - type: object
           properties: { data: { $ref: "#/components/schemas/WorkflowNodeDetail" } }
+    DailyReportEnvelope:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponse"
+        - type: object
+          properties: { data: { $ref: "#/components/schemas/DailyReport" } }
+    DailyReportUlpRow: { type: object, properties: { ulp: { type: string }, active: { type: integer }, received: { type: integer }, completed: { type: integer }, connected_va: { type: integer, format: int64 }, payments: { type: integer, format: int64 }, overdue: { type: integer }, on_time_rate: { type: number, nullable: true } } }
+    DailyReportPhaseRow: { type: object, properties: { ulp: { type: string }, count: { type: integer }, perencanaan: { type: number }, konstruksi: { type: number }, penutupan: { type: number }, total: { type: number } } }
+    DailyReportBucket: { type: object, properties: { label: { type: string }, count: { type: integer } } }
+    DailyReport:
+      type: object
+      properties:
+        generated_at: { type: string, format: date-time }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date }
+        ulp: { type: string }
+        units: { type: array, items: { type: string } }
+        summary:
+          type: object
+          properties:
+            active: { type: integer }
+            active_at_start: { type: integer }
+            active_power_va: { type: integer, format: int64 }
+            completed: { type: integer }
+            completed_pb: { type: integer }
+            completed_pd: { type: integer }
+            connected_va: { type: integer, format: int64 }
+            connected_va_previous: { type: integer, format: int64 }
+            payments_received: { type: integer, format: int64 }
+            overdue: { type: integer }
+            on_time_rate: { type: number, nullable: true }
+        attention:
+          type: object
+          properties:
+            overdue_top_ulp: { type: string }
+            overdue_top_ulp_count: { type: integer }
+            overdue_top_owner: { type: string, description: Role pemilik node lewat SLA terbanyak }
+            overdue_top_owner_count: { type: integer }
+            overdue_top_vendor: { type: string, description: Unit vendor bila pemilik adalah peran vendor }
+            drafts: { type: integer }
+            oldest_draft_days: { type: integer, nullable: true }
+            temporary_energize: { type: integer }
+        stages: { type: array, items: { type: object, properties: { stage: { type: integer }, total: { type: integer }, on_time: { type: integer }, due_soon: { type: integer }, overdue: { type: integer } } } }
+        phases:
+          type: object
+          properties:
+            rows: { type: array, items: { $ref: "#/components/schemas/DailyReportPhaseRow" } }
+            total: { $ref: "#/components/schemas/DailyReportPhaseRow" }
+            by_connection: { type: array, items: { type: object, properties: { jenis_sambungan: { type: string }, count: { type: integer }, average_days: { type: number }, target_days: { type: integer, nullable: true } } } }
+        overdue: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, no_permohonan: { type: string }, pelanggan_nama: { type: string }, ulp_unit: { type: string }, jenis_sambungan: { type: string }, power_va: { type: integer, format: int64 }, workflow_node: { type: string }, stage: { type: integer }, owner_role: { type: string }, days_late: { type: integer } } } }
+        ulp_rows: { type: array, items: { $ref: "#/components/schemas/DailyReportUlpRow" } }
+        ulp_total: { $ref: "#/components/schemas/DailyReportUlpRow" }
+        weeks: { type: array, items: { type: object, properties: { start: { type: string, format: date }, end: { type: string, format: date }, received: { type: integer }, completed: { type: integer }, returned: { type: integer } } } }
+        roles:
+          type: object
+          properties:
+            date: { type: string, format: date, description: Hari kerja sebelum hari ini }
+            users: { type: integer }
+            completed: { type: integer }
+            average: { type: number, description: Rata-rata kegiatan per hari pada lima hari kerja sebelumnya }
+            rows: { type: array, items: { type: object, properties: { role: { type: string }, completed: { type: integer }, average: { type: number }, open: { type: integer }, overdue: { type: integer } } } }
+        profile:
+          type: object
+          properties:
+            ages: { type: array, items: { $ref: "#/components/schemas/DailyReportBucket" } }
+            connections: { type: array, items: { $ref: "#/components/schemas/DailyReportBucket" } }
+            high_priority: { type: integer }
+            poles_required: { type: integer }
+            pdkb_required: { type: integer }
+            payments: { type: integer, format: int64 }
     ActivityLogsEnvelope:
       allOf:
         - $ref: "#/components/schemas/ApiResponse"
